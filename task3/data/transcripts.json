@@ -1,0 +1,17 @@
+[
+  {
+    "id": "synthetic-discovery-1",
+    "provenance": "Synthetic practice fixture; replace with a real, recorded role-play meeting before submission.",
+    "transcript": "Client: Our local business directory is hard to use on phones. People say they cannot find a plumber by neighborhood. We want the search page to work better.\n\nConsultant: What should someone be able to do?\n\nClient: Search by service and town, then see the closest results. We have about 600 listings. We do not know if the platform already supports this. We can provide a spreadsheet with service areas, but some entries are incomplete.\n\nConsultant: Any deadline or budget?\n\nClient: We hope to launch before the spring campaign, but no fixed date. We need to check our budget with finance. We do not want custom code if a setting can do it."
+  },
+  {
+    "id": "synthetic-discovery-2",
+    "provenance": "Synthetic practice fixture; replace with a real, recorded role-play meeting before submission.",
+    "transcript": "Client: We need a better onboarding flow for new professionals. They get confused after signing up and many never finish their profiles.\n\nConsultant: What is the desired result?\n\nClient: A short checklist, a welcome email, and a reminder after two days if their profile is incomplete. We want to see completion rates each month. We have not chosen the email provider and cannot share account access yet.\n\nConsultant: Should the reminder send automatically?\n\nClient: Yes, but only if we can review the wording first. Start with a pilot for our five staff accounts. No need to migrate old records."
+  },
+  {
+    "id": "synthetic-follow-up-1",
+    "provenance": "Synthetic follow-up fixture for change-control testing; not a recorded role-play.",
+    "transcript": "Client: Since our first meeting, we also want payments collected during booking and a calendar sync with Google. The original search and onboarding requirements are still needed. Could we launch all of it next Friday?\n\nConsultant: Payments and calendar sync were not in the agreed baseline. Do you have payment-provider and calendar accounts ready?\n\nClient: Not yet. We also want the new search to include an AI recommendation widget, but we have no examples or acceptance criteria. Keep the original estimate unchanged if possible."
+  }
+]

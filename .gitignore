@@ -5,7 +5,9 @@ node_modules/
 __pycache__/
 *.py[cod]
 task1/data/
-task2/data/
-task3/data/
+!task1/data/
+task1/data/*.sqlite3
+task2/data/learning.json
+task3/data/*.sqlite3
 .pytest_cache/
 dist/
