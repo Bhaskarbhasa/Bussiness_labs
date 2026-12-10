@@ -1,0 +1,11 @@
+.env
+.venv/
+.vscode/settings.json
+node_modules/
+__pycache__/
+*.py[cod]
+task1/data/
+task2/data/
+task3/data/
+.pytest_cache/
+dist/

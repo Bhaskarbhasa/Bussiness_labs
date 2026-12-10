@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Tech Consultant</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, Segoe UI, sans-serif; color: #172033; background: #f3f5f9; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #13223b; color: white; padding: 22px max(calc((100vw - 1060px) / 2), 24px); }
+    header p { margin: 6px 0 0; color: #c4d2e8; }
+    main { max-width: 1060px; margin: 28px auto; padding: 0 20px 50px; }
+    .status { padding: 12px 16px; border-radius: 9px; background: #e6edf7; margin-bottom: 18px; }
+    nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    nav button, .action { border: 0; border-radius: 7px; padding: 10px 15px; background: #dce5f2; color: #15243b; cursor: pointer; font-weight: 650; }
+    nav button[aria-selected="true"], .action.primary { background: #2459a7; color: white; }
+    section.panel { background: white; border-radius: 12px; padding: 22px; box-shadow: 0 5px 22px #17203312; }
+    [hidden] { display: none !important; }
+    label { display: block; font-weight: 650; margin: 15px 0 7px; }
+    textarea, input { width: 100%; padding: 11px; border: 1px solid #cbd4e2; border-radius: 7px; font: inherit; }
+    textarea { min-height: 135px; resize: vertical; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+    .result { margin-top: 18px; padding: 16px; background: #f4f7fb; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .citation { display: block; margin-top: 7px; }
+    .hint { color: #59667b; font-size: .92rem; }
+    .error { color: #9c2525; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AI Tech Consultant</h1>
+    <p>Shared product knowledge, customer replies, and human-approved project scopes.</p>
+  </header>
+  <main>
+    <div class="status" id="status">Connecting to local services…</div>
+    <nav aria-label="Consultant tools">
+      <button aria-selected="true" data-panel="brain">Knowledge Brain</button>
+      <button aria-selected="false" data-panel="inbox">Inbox Agent</button>
+      <button aria-selected="false" data-panel="scope">Meeting to scope</button>
+    </nav>
+    <section class="panel" id="brain">
+      <h2>Ask product knowledge</h2>
+      <p class="hint">Answers must be grounded in indexed help articles. Unanswered questions go to the expert queue.</p>
+      <label for="question">Customer question</label>
+      <textarea id="question" placeholder="How do I update a billing setting?"></textarea>
+      <div class="row"><button class="action primary" id="ask">Ask</button><button class="action" id="sync">Sync help center</button></div>
+      <div class="result" id="answer" hidden></div>
+      <h3>Open expert questions</h3><div id="tickets" class="hint">No tickets loaded.</div>
+    </section>
+    <section class="panel" id="inbox" hidden>
+      <h2>Draft a customer reply</h2>
+      <p class="hint">Review and edit every draft. This prototype does not send email.</p>
+      <label for="email">Customer email</label><textarea id="email" placeholder="Paste an email to draft a reply."></textarea>
+      <div class="row"><button class="action primary" id="draft">Create draft</button></div>
+      <div id="draftResult" hidden>
+        <p id="draftMeta" class="hint"></p>
+        <label for="reply">Review and edit reply</label><textarea id="reply"></textarea>
+        <div class="row"><button class="action primary" id="feedback">Record as sent</button></div>
+      </div>
+      <div class="result" id="inboxResult" hidden></div>
+    </section>
+    <section class="panel" id="scope" hidden>
+      <h2>Turn a meeting into a scope</h2>
+      <p class="hint">Outputs are estimates for review, not commitments. Add a real follow-up transcript to compare changes.</p>
+      <label for="transcript">Meeting transcript</label><textarea id="transcript" placeholder="Paste meeting transcript…"></textarea>
+      <div class="row"><button class="action primary" id="generateScope">Generate draft</button></div>
+      <div id="scopeResult" hidden>
+        <label for="followup">Follow-up meeting (optional)</label><textarea id="followup" placeholder="Paste a later meeting to find changes and extra-scope requests."></textarea>
+        <div class="row"><button class="action" id="reviseScope">Compare follow-up</button></div>
+      </div>
+      <pre class="result" id="scopeOutput" hidden></pre>
+    </section>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let activeDraft = null;
+    let activeScope = null;
+    for (const button of document.querySelectorAll("nav button")) {
+      button.addEventListener("click", () => {
+        for (const candidate of document.querySelectorAll("nav button")) candidate.setAttribute("aria-selected", String(candidate === button));
+        for (const panel of document.querySelectorAll("section.panel")) panel.hidden = panel.id !== button.dataset.panel;
+      });
+    }
+    async function request(url, body) {
+      const response = await fetch(url, { method: body ? "POST" : "GET", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || data.error || `Request failed (${response.status})`);
+      return data;
+    }
+    async function refresh() {
+      try {
+        const [brain, inbox, scope] = await Promise.all(["http://localhost:8000/health", "http://localhost:8001/health", "http://localhost:8002/health"].map((url) => fetch(url)));
+        $("status").textContent = `Services: Brain ${brain.ok ? "ready" : "offline"} · Inbox ${inbox.ok ? "ready" : "offline"} · Scope ${scope.ok ? "ready" : "offline"}`;
+        const tickets = await request("/api/tickets");
+        $("tickets").innerHTML = tickets.filter((ticket) => ticket.status === "open").map((ticket) =>
+          `<div class="result"><strong>#${ticket.id}</strong> ${escapeHtml(ticket.question)} <button class="action" data-ticket="${ticket.id}">Resolve</button></div>`).join("") || "No open questions.";
+        document.querySelectorAll("[data-ticket]").forEach((button) => button.addEventListener("click", async () => {
+          const answer = prompt("Verified expert answer (it will be added to Brain memory):");
+          if (answer) { await request(`/api/tickets/${button.dataset.ticket}/resolve`, { answer }); refresh(); }
+        }));
+      } catch (_) { $("status").textContent = "Some services are offline. Start all services with .\\start.ps1."; }
+    }
+    function escapeHtml(value) { const div = document.createElement("div"); div.textContent = value; return div.innerHTML; }
+    $("ask").onclick = async () => { const out = $("answer"); out.hidden = false; out.textContent = "Searching…"; try {
+      const result = await request("/api/ask", { question: $("question").value });
+      out.innerHTML = `${escapeHtml(result.answer)}${result.ticket_id ? `\nExpert ticket #${result.ticket_id}` : ""}${result.citations.map((c) => `<a class="citation" href="${escapeHtml(c.url)}" target="_blank" rel="noreferrer">${escapeHtml(c.title)}</a>`).join("")}`;
+      refresh();
+    } catch (error) { out.textContent = error.message; out.className = "result error"; } };
+    $("sync").onclick = async () => { const out = $("answer"); out.hidden = false; out.textContent = "Syncing politely; this can take a few minutes."; try {
+      out.textContent = JSON.stringify(await request("/api/sync", {}), null, 2); refresh();
+    } catch (error) { out.textContent = error.message; } };
+    $("draft").onclick = async () => { const out = $("inboxResult"); out.hidden = false; out.textContent = "Drafting…"; try {
+      activeDraft = await request("http://localhost:8001/api/draft", { email: $("email").value });
+      $("draftMeta").textContent = `Category: ${activeDraft.category} · Human review: ${activeDraft.needsHuman ? "required" : "recommended"} · Auto-send eligibility: ${activeDraft.autoSendEligible ? "threshold met (still not sent)" : "not met"}`;
+      $("reply").value = activeDraft.draft; $("draftResult").hidden = false;
+      out.innerHTML = activeDraft.citations.map((c) => `<a class="citation" href="${escapeHtml(c.url)}" target="_blank" rel="noreferrer">${escapeHtml(c.title)}</a>`).join("");
+    } catch (error) { out.textContent = error.message; } };
+    $("feedback").onclick = async () => { if (!activeDraft) return; try {
+      const result = await request("http://localhost:8001/api/feedback", { category: activeDraft.category, draft: activeDraft.draft, finalReply: $("reply").value });
+      $("inboxResult").textContent = `Feedback recorded. Unchanged: ${result.unchanged}. Consecutive unchanged: ${result.consecutiveUnchanged}.`;
+    } catch (error) { $("inboxResult").textContent = error.message; } };
+    $("generateScope").onclick = async () => { const out = $("scopeOutput"); out.hidden = false; out.textContent = "Building scope…"; try {
+      activeScope = await request("http://localhost:8002/api/scope", { transcript: $("transcript").value });
+      $("scopeResult").hidden = false; out.textContent = JSON.stringify(activeScope, null, 2);
+    } catch (error) { out.textContent = error.message; } };
+    $("reviseScope").onclick = async () => { const out = $("scopeOutput"); try {
+      const changes = await request("http://localhost:8002/api/scope/revise", { previous_scope: activeScope, follow_up_transcript: $("followup").value });
+      out.textContent = JSON.stringify({ baseline: activeScope, revision: changes }, null, 2);
+    } catch (error) { out.textContent = error.message; } };
+    refresh();
+  </script>
+</body>
+</html>
